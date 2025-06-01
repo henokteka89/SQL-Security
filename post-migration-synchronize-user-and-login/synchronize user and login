@@ -1,3 +1,5 @@
+--Fixes when SID is not synchronized, therefore, the Corresponding user and login must exist first 
+
 DECLARE @Collation VARCHAR (100)
 DECLARE @SQL VARCHAR(3000) 
 SELECT @Collation =CONVERT(SYSNAME,DatabasePropertyEx('master','Collation'))

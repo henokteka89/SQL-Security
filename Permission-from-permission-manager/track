@@ -1,0 +1,15 @@
+--[perms].[createDatabaseSnapshot]
+--[perms].[createSnapshot]
+--[perms].[snapshotAllDatabases]
+--EXEC [perms].[createDatabaseSnapshot] @DBName = 'AdventureWorks2022'
+--[perms].[createSeverSnapshot]
+--[perms].[applyPermissions]
+-- [perms].[clonePermissions]
+-- [perms].[purgeSnapshots]
+-- [perms].[snapshotEverything]
+ --select * from [perms].[vwPerms_listCurrentSnapshots] 
+ select * from [perms].[vwPerms_listCurrentDBPermissions] where username = 'DevTeam'
+
+drop procedure [perms].[purgeSnapshots]
+drop procedure [perms].[clonePermissions]
+drop procedure [perms].[purgeSnapshots]

@@ -1,0 +1,53 @@
+SSL/TLS Handshake Failure After Migration – Fix Guide
+
+Error Message:
+
+"A connection was successfully established with the server, but then an error occurred during the login process. (provider: SSL Provider, error: 0 - An existing connection was forcibly closed by the remote host)"
+
+Root Cause:
+This error typically indicates a TLS/SSL handshake failure — the client and server successfully established a TCP connection, but could not agree on a common security protocol or cipher suite, causing the server to immediately terminate the connection.
+
+Scenario
+
+This issue occurred after migrating SQL Server from an on-premises Windows Server 2016 Standard to Azure Windows Server 2022 (Azure AD-joined).
+
+Solution Steps
+
+1. Run SQLCHECK
+
+- Download and run SQLCHECK on both the old (2016) and new (2022) servers.
+
+This validates SQL Server and client protocol configuration, TLS settings, and identifies potential compatibility issues.
+
+2. Compare Schannel and Cipher Suite Settings with IIS Crypto
+
+- Download and run IIS Crypto on both the old and new servers.
+
+- Under SCHANNEL - compare the configurations of Server Protocols, Client Protocols, Ciphers, Hashes, and Key Exchanges.
+
+In this case, the old server had all boxes checked, but the new server had only a few enabled.
+
+To match behavior, enable all the same options on the new server as on the old one.
+
+3. Align *Cipher Suite* Priorities
+
+In IIS Crypto, compare the Cipher Suites tab between the two servers.
+
+Adjust the priority order on the new server to match the old server.
+
+Specifically, ensure critical algorithms like:
+
+TLS_ECDHE_ECDSA_WITH_AES_256_CBC_SHA
+
+TLS_ECDHE_ECDSA_WITH_AES_128_CBC_SHA
+are moved higher in the priority list (or matched like the old one).
+
+4. Apply Changes and *Reboot*
+
+After making the adjustments, apply the settings in IIS Crypto.
+
+Reboot the new server to ensure the updated Schannel and Cipher Suite settings take effect.
+
+Outcome
+
+After aligning the TLS/SSL protocols, ciphers, hashes, key exchanges, and cipher suite priorities with the old server, the handshake error was resolved, and SQL connections succeeded without further issues.

@@ -1,0 +1,174 @@
+<#
+An issue occurred and the sysadmin account no longer had access to SQL Server. This PS script recreates it by briefly starting the instance in single-user mode.
+
+NOTE: DON'T RUN IN PRODUCTION. This is for lab/emergency use only — it stops and restarts the SQL Server service to add an account.
+
+.SYNOPSIS
+    One-shot: puts a SQL Server instance into single-user mode, adds a
+    Windows login as sysadmin, then always puts it back into normal
+    multi-user mode - even if something in between fails.
+
+.DESCRIPTION
+    Run this ON the SQL Server machine itself (WIN-R27C4ESS9UJ), elevated.
+
+    Because MYLAB\Administrator currently has no SQL login and isn't being
+    recognized as a local admin (the single-user-mode bypass), this needs to
+    be run as an account SQL Server WILL accept in single-user mode - that's
+    almost certainly the machine's own local Administrator account, not the
+    domain one. Two ways to give it that identity:
+
+      A) Simplest: open an elevated PowerShell AS the local admin first
+         (runas /user:WIN-R27C4ESS9UJ\Administrator powershell), then run
+         this script from inside that window with no extra parameters.
+
+      B) Stay in your current (domain) elevated PowerShell and pass
+         -LocalAdminCredential - the script will run the actual sqlcmd
+         calls impersonating that account instead of the whole script:
+             .\Add-SqlSysadminLogin.ps1 -LocalAdminCredential (Get-Credential WIN-R27C4ESS9UJ\Administrator)
+
+    Steps performed:
+      1. Stop the SQL Server service.
+      2. Start it in single-user mode, restricted to app name "SQLCMD" (so
+         SSMS or anything else can't accidentally steal the one allowed
+         connection and cause the "no process on the other end of the pipe"
+         error).
+      3. Poll (not blind-sleep) until sqlcmd can actually log in.
+      4. CREATE LOGIN + ALTER SERVER ROLE sysadmin for -LoginToAdd.
+      5. ALWAYS stop and restart the service back into normal mode in a
+         finally block, so a failure partway through never leaves the
+         instance stuck single-user.
+
+.PARAMETER LoginToAdd
+    The Windows login to create/grant sysadmin to. Default: MYLAB\Administrator
+
+.PARAMETER ServiceName
+    The SQL Server service name. Default instance = MSSQLSERVER. For a named
+    instance it looks like MSSQL$InstanceName - check with `Get-Service *SQL*`
+    if unsure.
+
+.PARAMETER LocalAdminCredential
+    Optional. If supplied, the sqlcmd calls run as this account instead of
+    the account running the script. Use this if you don't want to relaunch
+    your PowerShell session under the local admin (see option B above).
+
+.EXAMPLE
+    .\Add-SqlSysadminLogin.ps1
+
+.EXAMPLE
+    .\Add-SqlSysadminLogin.ps1 -LoginToAdd "MYLAB\Administrator" -LocalAdminCredential (Get-Credential WIN-R27C4ESS9UJ\Administrator)
+#>
+
+#Requires -RunAsAdministrator
+
+param(
+    [string]$LoginToAdd     = "MYLAB\Administrator",
+    [string]$ServiceName    = "MSSQLSERVER",
+    [string]$SqlInstance    = "localhost",
+    [PSCredential]$LocalAdminCredential,
+    [int]$StartupTimeoutSeconds = 300,
+    [int]$PollIntervalSeconds   = 5
+)
+
+$ErrorActionPreference = 'Stop'
+
+# ---- locate sqlcmd.exe ----
+$sqlcmdCmd = Get-Command sqlcmd.exe -ErrorAction SilentlyContinue
+if ($sqlcmdCmd) {
+    $sqlcmdExe = $sqlcmdCmd.Source
+} else {
+    $candidate = Get-ChildItem "C:\Program Files\Microsoft SQL Server" -Recurse -Filter sqlcmd.exe -ErrorAction SilentlyContinue |
+                 Select-Object -First 1 -ExpandProperty FullName
+    if (-not $candidate) {
+        throw "Could not find sqlcmd.exe. Install the SQL Server command-line tools, or add it to PATH, then rerun."
+    }
+    $sqlcmdExe = $candidate
+}
+Write-Host "Using sqlcmd: $sqlcmdExe" -ForegroundColor DarkGray
+
+if (-not (Get-Service -Name $ServiceName -ErrorAction SilentlyContinue)) {
+    throw "Service '$ServiceName' not found. Run 'Get-Service *SQL*' to find the correct name (e.g. MSSQL`$INSTANCENAME for a named instance) and pass it via -ServiceName."
+}
+
+# ---- helper: run a query, optionally impersonating a different local account ----
+function Invoke-SqlCmdQuery {
+    param([Parameter(Mandatory = $true)][string]$Query)
+
+    $argList = @("-S", $SqlInstance, "-E", "-b", "-Q", $Query)
+
+    if ($LocalAdminCredential) {
+        $outFile = [System.IO.Path]::GetTempFileName()
+        $errFile = [System.IO.Path]::GetTempFileName()
+        try {
+            $p = Start-Process -FilePath $sqlcmdExe -ArgumentList $argList -Credential $LocalAdminCredential `
+                    -WindowStyle Hidden -Wait -PassThru `
+                    -RedirectStandardOutput $outFile -RedirectStandardError $errFile
+            $out = (Get-Content $outFile -Raw -ErrorAction SilentlyContinue)
+            $err = (Get-Content $errFile -Raw -ErrorAction SilentlyContinue)
+            [PSCustomObject]@{ ExitCode = $p.ExitCode; Output = "$out`n$err" }
+        } finally {
+            Remove-Item $outFile, $errFile -ErrorAction SilentlyContinue
+        }
+    } else {
+        $out = & $sqlcmdExe @argList 2>&1
+        [PSCustomObject]@{ ExitCode = $LASTEXITCODE; Output = ($out -join "`n") }
+    }
+}
+
+$restoredNormally = $false
+try {
+    Write-Host "`nStopping $ServiceName..." -ForegroundColor Cyan
+    Stop-Service -Name $ServiceName -Force
+    (Get-Service -Name $ServiceName).WaitForStatus('Stopped', (New-TimeSpan -Seconds 60))
+    Write-Host "Stopped." -ForegroundColor Green
+
+    Write-Host "Starting $ServiceName in single-user mode (restricted to app 'SQLCMD')..." -ForegroundColor Cyan
+    & net start $ServiceName '/m"SQLCMD"' | Out-Null
+
+    Write-Host "Waiting for SQL Server to accept a login (up to $StartupTimeoutSeconds sec - crash recovery can take a while)..." -NoNewline
+    $elapsed = 0
+    $ready = $false
+    while ($elapsed -lt $StartupTimeoutSeconds) {
+        $probe = Invoke-SqlCmdQuery -Query "SELECT 1"
+        if ($probe.ExitCode -eq 0) { $ready = $true; break }
+        Write-Host "." -NoNewline
+        Start-Sleep -Seconds $PollIntervalSeconds
+        $elapsed += $PollIntervalSeconds
+    }
+    Write-Host ""
+
+    if (-not $ready) {
+        throw "SQL Server did not accept a connection within $StartupTimeoutSeconds sec. Check the ERRORLOG for what it's stuck on before retrying."
+    }
+    Write-Host "SQL Server is up." -ForegroundColor Green
+
+    Write-Host "Creating login and granting sysadmin to '$LoginToAdd'..." -ForegroundColor Cyan
+    $escapedLogin = $LoginToAdd -replace "'", "''"
+    $tsql = @"
+IF NOT EXISTS (SELECT 1 FROM sys.server_principals WHERE name = N'$escapedLogin')
+    CREATE LOGIN [$LoginToAdd] FROM WINDOWS;
+ALTER SERVER ROLE sysadmin ADD MEMBER [$LoginToAdd];
+"@
+    $result = Invoke-SqlCmdQuery -Query $tsql
+    if ($result.ExitCode -ne 0) {
+        Write-Host $result.Output
+        throw "Failed to create login / grant sysadmin (see output above)."
+    }
+    Write-Host "Done - '$LoginToAdd' now has sysadmin on this instance." -ForegroundColor Green
+}
+finally {
+    Write-Host "`nRestoring $ServiceName to normal multi-user mode..." -ForegroundColor Cyan
+    try {
+        Stop-Service -Name $ServiceName -Force -ErrorAction SilentlyContinue
+        (Get-Service -Name $ServiceName).WaitForStatus('Stopped', (New-TimeSpan -Seconds 60))
+    } catch {
+        Write-Warning "Couldn't cleanly stop $ServiceName before restoring normal mode: $($_.Exception.Message)"
+    }
+    Start-Service -Name $ServiceName
+    (Get-Service -Name $ServiceName).WaitForStatus('Running', (New-TimeSpan -Seconds 120))
+    $restoredNormally = ((Get-Service -Name $ServiceName).Status -eq 'Running')
+    if ($restoredNormally) {
+        Write-Host "$ServiceName is back up in normal mode." -ForegroundColor Green
+    } else {
+        Write-Warning "$ServiceName did not confirm 'Running' - check Get-Service '$ServiceName' manually."
+    }
+}

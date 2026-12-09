@@ -26,6 +26,7 @@ SQL Server security scripts and notes, consolidated from separate repositories. 
 | [Permission-from-permission-manager](Permission-from-permission-manager) | Permission manager and permission tracking |
 | [DB-extract-permission-for-new-server](DB-extract-permission-for-new-server) | Extract logins, roles and permissions for migration |
 | [Database_extract_permission_for_new_server](Database_extract_permission_for_new_server) | Extract database permissions for a new server |
+| [User-permission-compare-winform](User-permission-compare-winform) | WinForms tool (read-only) to compare a login's server, database, schema, object and SSISDB permissions between two servers and generate a guarded sync script |
 
 ## Encryption and data protection
 | Folder | What it covers |

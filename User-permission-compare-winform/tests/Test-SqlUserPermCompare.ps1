@@ -32,6 +32,16 @@ Set-Content -Path $core -Value $src.Substring(0, $cut) -Encoding UTF8
 foreach ($k in $script:Sql.Keys) {
     Check "guard accepts built-in query $k" { Assert-ReadOnlySql -Sql $script:Sql[$k] }
 }
+foreach ($k in $script:Sql.Keys) {
+    $q = $script:Sql[$k]
+    Check "sql structure ok: $k (COLLATE placement, parentheses, CASE/END)" {
+        $noStr = [regex]::Replace($q, "N?'(?:[^']|'')*'", "''")
+        $badCollate = $noStr -match '(?i)(,|\bAS\s+\w+|\bEND|\bTHEN|\bELSE|\bSELECT)\s+COLLATE\b'
+        $open = ([regex]::Matches($noStr, '\(')).Count; $close = ([regex]::Matches($noStr, '\)')).Count
+        $case = ([regex]::Matches($noStr, '(?i)\bCASE\b')).Count; $end = ([regex]::Matches($noStr, '(?i)\bEND\b')).Count
+        (-not $badCollate) -and ($open -eq $close) -and ($case -eq $end)
+    }
+}
 Check 'guard accepts central-server default query' { Assert-ReadOnlySql "SELECT DISTINCT [ServerName] AS server_name FROM [dbo].[Servers] WHERE [ServerName] IS NOT NULL" }
 Check 'guard accepts keyword inside string literal' { Assert-ReadOnlySql "SELECT name FROM sys.objects WHERE name = N'DROP TABLE x; DELETE'" }
 Check 'guard accepts keyword as bracketed identifier' { Assert-ReadOnlySql "SELECT [Update], [Delete] FROM dbo.T" }

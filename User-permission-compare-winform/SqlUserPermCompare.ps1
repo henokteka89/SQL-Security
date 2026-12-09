@@ -345,7 +345,7 @@ SELECT p.class, p.class_desc, p.permission_name, p.state, p.state_desc,
        CASE p.class
             WHEN 1  THEN OBJECT_SCHEMA_NAME(p.major_id) COLLATE DATABASE_DEFAULT
             WHEN 6  THEN SCHEMA_NAME(t.schema_id) COLLATE DATABASE_DEFAULT
-            WHEN 10 THEN SCHEMA_NAME(x.schema_id) END AS schema_name, COLLATE DATABASE_DEFAULT
+            WHEN 10 THEN SCHEMA_NAME(x.schema_id) COLLATE DATABASE_DEFAULT END AS schema_name,
        CASE p.class
             WHEN 0  THEN DB_NAME() COLLATE DATABASE_DEFAULT
             WHEN 1  THEN OBJECT_NAME(p.major_id) COLLATE DATABASE_DEFAULT

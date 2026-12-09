@@ -261,16 +261,16 @@ WHERE m.member_principal_id = CONVERT(int, @pid)
 $script:Sql.ServerPermissions = @"
 SELECT p.class, p.class_desc, p.permission_name, p.state, p.state_desc,
        CASE p.class
-            WHEN 100 THEN N'SERVER'
-            WHEN 101 THEN N'SERVER_PRINCIPAL'
-            WHEN 105 THEN N'ENDPOINT'
-            ELSE p.class_desc END AS securable_type,
+            WHEN 100 THEN N'SERVER' COLLATE DATABASE_DEFAULT
+            WHEN 101 THEN N'SERVER_PRINCIPAL' COLLATE DATABASE_DEFAULT
+            WHEN 105 THEN N'ENDPOINT' COLLATE DATABASE_DEFAULT
+            ELSE p.class_desc COLLATE DATABASE_DEFAULT END AS securable_type,
        CAST(NULL AS nvarchar(128)) AS schema_name,
        CASE p.class
-            WHEN 100 THEN N'(server)'
-            WHEN 101 THEN (SELECT x.name FROM sys.server_principals AS x WHERE x.principal_id = p.major_id)
-            WHEN 105 THEN (SELECT e.name FROM sys.endpoints AS e WHERE e.endpoint_id = p.major_id)
-            ELSE CONVERT(nvarchar(50), p.major_id) END AS securable_name,
+            WHEN 100 THEN N'(server)' COLLATE DATABASE_DEFAULT
+            WHEN 101 THEN (SELECT x.name FROM sys.server_principals AS x WHERE x.principal_id = p.major_id) COLLATE DATABASE_DEFAULT
+            WHEN 105 THEN (SELECT e.name FROM sys.endpoints AS e WHERE e.endpoint_id = p.major_id) COLLATE DATABASE_DEFAULT
+            ELSE CONVERT(nvarchar(50), p.major_id) COLLATE DATABASE_DEFAULT END AS securable_name,
        CAST(NULL AS nvarchar(128)) AS column_name,
        CASE p.class WHEN 101 THEN (SELECT x.type FROM sys.server_principals AS x WHERE x.principal_id = p.major_id) END AS securable_subtype
 FROM sys.server_permissions AS p
@@ -278,11 +278,11 @@ WHERE p.grantee_principal_id = CONVERT(int, @pid)
 "@
 
 $script:Sql.ServerInventory = @"
-SELECT N'SERVER_PRINCIPAL' AS kind, sp.name, sp.type_desc AS type_desc FROM sys.server_principals AS sp
+SELECT CONVERT(nvarchar(60), N'SERVER_PRINCIPAL') COLLATE DATABASE_DEFAULT AS kind, CONVERT(nvarchar(256), sp.name) COLLATE DATABASE_DEFAULT AS name, CONVERT(nvarchar(120), sp.type_desc) COLLATE DATABASE_DEFAULT AS type_desc FROM sys.server_principals AS sp
 UNION ALL
-SELECT N'ENDPOINT', e.name, e.type_desc FROM sys.endpoints AS e
+SELECT N'ENDPOINT' COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(256), e.name) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(120), e.type_desc) COLLATE DATABASE_DEFAULT FROM sys.endpoints AS e
 UNION ALL
-SELECT N'DATABASE', d.name, d.state_desc FROM sys.databases AS d
+SELECT N'DATABASE' COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(256), d.name) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(120), d.state_desc) COLLATE DATABASE_DEFAULT FROM sys.databases AS d
 "@
 
 $script:Sql.Databases = @"
@@ -325,45 +325,45 @@ WHERE dp.name = @name
 $script:Sql.DbPermissions = @"
 SELECT p.class, p.class_desc, p.permission_name, p.state, p.state_desc,
        CASE p.class
-            WHEN 0  THEN N'DATABASE'
-            WHEN 1  THEN ISNULL(o.type_desc, N'OBJECT')
-            WHEN 3  THEN N'SCHEMA'
-            WHEN 4  THEN N'DATABASE_PRINCIPAL'
-            WHEN 5  THEN N'ASSEMBLY'
-            WHEN 6  THEN N'TYPE'
-            WHEN 10 THEN N'XML_SCHEMA_COLLECTION'
-            WHEN 15 THEN N'MESSAGE_TYPE'
-            WHEN 16 THEN N'CONTRACT'
-            WHEN 17 THEN N'SERVICE'
-            WHEN 18 THEN N'REMOTE_SERVICE_BINDING'
-            WHEN 19 THEN N'ROUTE'
-            WHEN 23 THEN N'FULLTEXT_CATALOG'
-            WHEN 24 THEN N'SYMMETRIC_KEY'
-            WHEN 25 THEN N'CERTIFICATE'
-            WHEN 26 THEN N'ASYMMETRIC_KEY'
-            ELSE p.class_desc END AS securable_type,
+            WHEN 0  THEN N'DATABASE' COLLATE DATABASE_DEFAULT
+            WHEN 1  THEN ISNULL(o.type_desc, N'OBJECT') COLLATE DATABASE_DEFAULT
+            WHEN 3  THEN N'SCHEMA' COLLATE DATABASE_DEFAULT
+            WHEN 4  THEN N'DATABASE_PRINCIPAL' COLLATE DATABASE_DEFAULT
+            WHEN 5  THEN N'ASSEMBLY' COLLATE DATABASE_DEFAULT
+            WHEN 6  THEN N'TYPE' COLLATE DATABASE_DEFAULT
+            WHEN 10 THEN N'XML_SCHEMA_COLLECTION' COLLATE DATABASE_DEFAULT
+            WHEN 15 THEN N'MESSAGE_TYPE' COLLATE DATABASE_DEFAULT
+            WHEN 16 THEN N'CONTRACT' COLLATE DATABASE_DEFAULT
+            WHEN 17 THEN N'SERVICE' COLLATE DATABASE_DEFAULT
+            WHEN 18 THEN N'REMOTE_SERVICE_BINDING' COLLATE DATABASE_DEFAULT
+            WHEN 19 THEN N'ROUTE' COLLATE DATABASE_DEFAULT
+            WHEN 23 THEN N'FULLTEXT_CATALOG' COLLATE DATABASE_DEFAULT
+            WHEN 24 THEN N'SYMMETRIC_KEY' COLLATE DATABASE_DEFAULT
+            WHEN 25 THEN N'CERTIFICATE' COLLATE DATABASE_DEFAULT
+            WHEN 26 THEN N'ASYMMETRIC_KEY' COLLATE DATABASE_DEFAULT
+            ELSE p.class_desc COLLATE DATABASE_DEFAULT END AS securable_type,
        CASE p.class
-            WHEN 1  THEN OBJECT_SCHEMA_NAME(p.major_id)
-            WHEN 6  THEN SCHEMA_NAME(t.schema_id)
-            WHEN 10 THEN SCHEMA_NAME(x.schema_id) END AS schema_name,
+            WHEN 1  THEN OBJECT_SCHEMA_NAME(p.major_id) COLLATE DATABASE_DEFAULT
+            WHEN 6  THEN SCHEMA_NAME(t.schema_id) COLLATE DATABASE_DEFAULT
+            WHEN 10 THEN SCHEMA_NAME(x.schema_id) END AS schema_name, COLLATE DATABASE_DEFAULT
        CASE p.class
-            WHEN 0  THEN DB_NAME()
-            WHEN 1  THEN OBJECT_NAME(p.major_id)
-            WHEN 3  THEN SCHEMA_NAME(p.major_id)
-            WHEN 4  THEN USER_NAME(p.major_id)
-            WHEN 5  THEN (SELECT a.name FROM sys.assemblies AS a WHERE a.assembly_id = p.major_id)
-            WHEN 6  THEN t.name
-            WHEN 10 THEN x.name
-            WHEN 15 THEN (SELECT s.name FROM sys.service_message_types AS s WHERE s.message_type_id = p.major_id)
-            WHEN 16 THEN (SELECT s.name FROM sys.service_contracts AS s WHERE s.service_contract_id = p.major_id)
-            WHEN 17 THEN (SELECT s.name FROM sys.services AS s WHERE s.service_id = p.major_id)
-            WHEN 18 THEN (SELECT s.name FROM sys.remote_service_bindings AS s WHERE s.remote_service_binding_id = p.major_id)
-            WHEN 19 THEN (SELECT s.name FROM sys.routes AS s WHERE s.route_id = p.major_id)
-            WHEN 23 THEN (SELECT s.name FROM sys.fulltext_catalogs AS s WHERE s.fulltext_catalog_id = p.major_id)
-            WHEN 24 THEN (SELECT s.name FROM sys.symmetric_keys AS s WHERE s.symmetric_key_id = p.major_id)
-            WHEN 25 THEN (SELECT s.name FROM sys.certificates AS s WHERE s.certificate_id = p.major_id)
-            WHEN 26 THEN (SELECT s.name FROM sys.asymmetric_keys AS s WHERE s.asymmetric_key_id = p.major_id)
-            ELSE CONVERT(nvarchar(50), p.major_id) END AS securable_name,
+            WHEN 0  THEN DB_NAME() COLLATE DATABASE_DEFAULT
+            WHEN 1  THEN OBJECT_NAME(p.major_id) COLLATE DATABASE_DEFAULT
+            WHEN 3  THEN SCHEMA_NAME(p.major_id) COLLATE DATABASE_DEFAULT
+            WHEN 4  THEN USER_NAME(p.major_id) COLLATE DATABASE_DEFAULT
+            WHEN 5  THEN (SELECT a.name FROM sys.assemblies AS a WHERE a.assembly_id = p.major_id) COLLATE DATABASE_DEFAULT
+            WHEN 6  THEN t.name COLLATE DATABASE_DEFAULT
+            WHEN 10 THEN x.name COLLATE DATABASE_DEFAULT
+            WHEN 15 THEN (SELECT s.name FROM sys.service_message_types AS s WHERE s.message_type_id = p.major_id) COLLATE DATABASE_DEFAULT
+            WHEN 16 THEN (SELECT s.name FROM sys.service_contracts AS s WHERE s.service_contract_id = p.major_id) COLLATE DATABASE_DEFAULT
+            WHEN 17 THEN (SELECT s.name FROM sys.services AS s WHERE s.service_id = p.major_id) COLLATE DATABASE_DEFAULT
+            WHEN 18 THEN (SELECT s.name FROM sys.remote_service_bindings AS s WHERE s.remote_service_binding_id = p.major_id) COLLATE DATABASE_DEFAULT
+            WHEN 19 THEN (SELECT s.name FROM sys.routes AS s WHERE s.route_id = p.major_id) COLLATE DATABASE_DEFAULT
+            WHEN 23 THEN (SELECT s.name FROM sys.fulltext_catalogs AS s WHERE s.fulltext_catalog_id = p.major_id) COLLATE DATABASE_DEFAULT
+            WHEN 24 THEN (SELECT s.name FROM sys.symmetric_keys AS s WHERE s.symmetric_key_id = p.major_id) COLLATE DATABASE_DEFAULT
+            WHEN 25 THEN (SELECT s.name FROM sys.certificates AS s WHERE s.certificate_id = p.major_id) COLLATE DATABASE_DEFAULT
+            WHEN 26 THEN (SELECT s.name FROM sys.asymmetric_keys AS s WHERE s.asymmetric_key_id = p.major_id) COLLATE DATABASE_DEFAULT
+            ELSE CONVERT(nvarchar(50), p.major_id) COLLATE DATABASE_DEFAULT END AS securable_name,
        CASE WHEN p.class = 1 AND p.minor_id > 0 THEN COL_NAME(p.major_id, p.minor_id) END AS column_name,
        CASE WHEN p.class = 4 THEN (SELECT d.type FROM sys.database_principals AS d WHERE d.principal_id = p.major_id) END AS securable_subtype
 FROM sys.database_permissions AS p
@@ -374,21 +374,21 @@ WHERE p.grantee_principal_id = CONVERT(int, @pid)
 "@
 
 $script:Sql.DbInventory = @"
-SELECT N'OBJECT' AS kind, SCHEMA_NAME(o.schema_id) AS schema_name, o.name, o.type_desc FROM sys.objects AS o WHERE o.parent_object_id = 0
-UNION ALL SELECT N'SCHEMA', NULL, s.name, N'SCHEMA' FROM sys.schemas AS s
-UNION ALL SELECT N'TYPE', SCHEMA_NAME(t.schema_id), t.name, N'TYPE' FROM sys.types AS t WHERE t.is_user_defined = 1
-UNION ALL SELECT N'XML_SCHEMA_COLLECTION', SCHEMA_NAME(x.schema_id), x.name, N'XML_SCHEMA_COLLECTION' FROM sys.xml_schema_collections AS x
-UNION ALL SELECT N'DATABASE_PRINCIPAL', NULL, dp.name, dp.type_desc FROM sys.database_principals AS dp
-UNION ALL SELECT N'ASSEMBLY', NULL, a.name, N'ASSEMBLY' FROM sys.assemblies AS a
-UNION ALL SELECT N'CERTIFICATE', NULL, c.name, N'CERTIFICATE' FROM sys.certificates AS c
-UNION ALL SELECT N'ASYMMETRIC_KEY', NULL, k.name, N'ASYMMETRIC_KEY' FROM sys.asymmetric_keys AS k
-UNION ALL SELECT N'SYMMETRIC_KEY', NULL, k.name, N'SYMMETRIC_KEY' FROM sys.symmetric_keys AS k
-UNION ALL SELECT N'SERVICE', NULL, s.name, N'SERVICE' FROM sys.services AS s
-UNION ALL SELECT N'CONTRACT', NULL, c.name, N'CONTRACT' FROM sys.service_contracts AS c
-UNION ALL SELECT N'MESSAGE_TYPE', NULL, m.name, N'MESSAGE_TYPE' FROM sys.service_message_types AS m
-UNION ALL SELECT N'ROUTE', NULL, r.name, N'ROUTE' FROM sys.routes AS r
-UNION ALL SELECT N'REMOTE_SERVICE_BINDING', NULL, b.name, N'REMOTE_SERVICE_BINDING' FROM sys.remote_service_bindings AS b
-UNION ALL SELECT N'FULLTEXT_CATALOG', NULL, f.name, N'FULLTEXT_CATALOG' FROM sys.fulltext_catalogs AS f
+SELECT CONVERT(nvarchar(60), N'OBJECT') COLLATE DATABASE_DEFAULT AS kind, CONVERT(nvarchar(128), SCHEMA_NAME(o.schema_id)) COLLATE DATABASE_DEFAULT AS schema_name, CONVERT(nvarchar(256), o.name) COLLATE DATABASE_DEFAULT AS name, CONVERT(nvarchar(120), o.type_desc) COLLATE DATABASE_DEFAULT AS type_desc FROM sys.objects AS o WHERE o.parent_object_id = 0
+UNION ALL SELECT CONVERT(nvarchar(60), N'SCHEMA') COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(128), NULL) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(256), s.name) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(120), N'SCHEMA') COLLATE DATABASE_DEFAULT FROM sys.schemas AS s
+UNION ALL SELECT CONVERT(nvarchar(60), N'TYPE') COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(128), SCHEMA_NAME(t.schema_id)) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(256), t.name) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(120), N'TYPE') COLLATE DATABASE_DEFAULT FROM sys.types AS t WHERE t.is_user_defined = 1
+UNION ALL SELECT CONVERT(nvarchar(60), N'XML_SCHEMA_COLLECTION') COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(128), SCHEMA_NAME(x.schema_id)) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(256), x.name) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(120), N'XML_SCHEMA_COLLECTION') COLLATE DATABASE_DEFAULT FROM sys.xml_schema_collections AS x
+UNION ALL SELECT CONVERT(nvarchar(60), N'DATABASE_PRINCIPAL') COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(128), NULL) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(256), dp.name) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(120), dp.type_desc) COLLATE DATABASE_DEFAULT FROM sys.database_principals AS dp
+UNION ALL SELECT CONVERT(nvarchar(60), N'ASSEMBLY') COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(128), NULL) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(256), a.name) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(120), N'ASSEMBLY') COLLATE DATABASE_DEFAULT FROM sys.assemblies AS a
+UNION ALL SELECT CONVERT(nvarchar(60), N'CERTIFICATE') COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(128), NULL) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(256), c.name) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(120), N'CERTIFICATE') COLLATE DATABASE_DEFAULT FROM sys.certificates AS c
+UNION ALL SELECT CONVERT(nvarchar(60), N'ASYMMETRIC_KEY') COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(128), NULL) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(256), k.name) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(120), N'ASYMMETRIC_KEY') COLLATE DATABASE_DEFAULT FROM sys.asymmetric_keys AS k
+UNION ALL SELECT CONVERT(nvarchar(60), N'SYMMETRIC_KEY') COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(128), NULL) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(256), k.name) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(120), N'SYMMETRIC_KEY') COLLATE DATABASE_DEFAULT FROM sys.symmetric_keys AS k
+UNION ALL SELECT CONVERT(nvarchar(60), N'SERVICE') COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(128), NULL) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(256), s.name) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(120), N'SERVICE') COLLATE DATABASE_DEFAULT FROM sys.services AS s
+UNION ALL SELECT CONVERT(nvarchar(60), N'CONTRACT') COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(128), NULL) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(256), c.name) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(120), N'CONTRACT') COLLATE DATABASE_DEFAULT FROM sys.service_contracts AS c
+UNION ALL SELECT CONVERT(nvarchar(60), N'MESSAGE_TYPE') COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(128), NULL) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(256), m.name) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(120), N'MESSAGE_TYPE') COLLATE DATABASE_DEFAULT FROM sys.service_message_types AS m
+UNION ALL SELECT CONVERT(nvarchar(60), N'ROUTE') COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(128), NULL) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(256), r.name) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(120), N'ROUTE') COLLATE DATABASE_DEFAULT FROM sys.routes AS r
+UNION ALL SELECT CONVERT(nvarchar(60), N'REMOTE_SERVICE_BINDING') COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(128), NULL) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(256), b.name) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(120), N'REMOTE_SERVICE_BINDING') COLLATE DATABASE_DEFAULT FROM sys.remote_service_bindings AS b
+UNION ALL SELECT CONVERT(nvarchar(60), N'FULLTEXT_CATALOG') COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(128), NULL) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(256), f.name) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(120), N'FULLTEXT_CATALOG') COLLATE DATABASE_DEFAULT FROM sys.fulltext_catalogs AS f
 "@
 
 $script:Sql.SsisPermissions = @"
@@ -405,9 +405,9 @@ WHERE p.principal_id = CONVERT(int, @pid) AND p.object_type IN (1, 2, 4)
 "@
 
 $script:Sql.SsisInventory = @"
-SELECT 1 AS object_type, f.name AS folder_name, CAST(NULL AS nvarchar(128)) AS object_name FROM catalog.folders AS f
-UNION ALL SELECT 2, f.name, p.name FROM catalog.projects AS p JOIN catalog.folders AS f ON f.folder_id = p.folder_id
-UNION ALL SELECT 4, f.name, e.name FROM catalog.environments AS e JOIN catalog.folders AS f ON f.folder_id = e.folder_id
+SELECT 1 AS object_type, CONVERT(nvarchar(128), f.name) COLLATE DATABASE_DEFAULT AS folder_name, CONVERT(nvarchar(128), NULL) COLLATE DATABASE_DEFAULT AS object_name FROM catalog.folders AS f
+UNION ALL SELECT 2, CONVERT(nvarchar(128), f.name) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(128), p.name) COLLATE DATABASE_DEFAULT FROM catalog.projects AS p JOIN catalog.folders AS f ON f.folder_id = p.folder_id
+UNION ALL SELECT 4, CONVERT(nvarchar(128), f.name) COLLATE DATABASE_DEFAULT, CONVERT(nvarchar(128), e.name) COLLATE DATABASE_DEFAULT FROM catalog.environments AS e JOIN catalog.folders AS f ON f.folder_id = e.folder_id
 "@
 
 #endregion
@@ -1526,7 +1526,7 @@ function Sz([int]$w, [int]$h) { New-Object System.Drawing.Size ($w, $h) }
 $form = New-Ctl Form @{ Text = "SQL User Permission Compare  (READ-ONLY)  v$($script:AppVersion)"; Size = (Sz 1400 900); StartPosition = 'CenterScreen'; MinimumSize = (Sz 1200 760); Font = (New-Object System.Drawing.Font('Segoe UI', 9)) } $null
 
 $split = New-Ctl SplitContainer @{ Dock = 'Fill'; Orientation = 'Horizontal'; FixedPanel = 'Panel1' } $form
-$form.add_Shown({ try { $split.SplitterDistance = 340 } catch { } })
+$form.add_Shown({ try { $split.SplitterDistance = 366 } catch { } })
 $top = $split.Panel1
 
 # ---- 1. Servers
@@ -1555,7 +1555,7 @@ $txtTgtPwd = New-Ctl TextBox @{ Location = (Pt 345 146); Size = (Sz 130 23); Use
 $btnSwap = New-Ctl Button @{ Text = 'Swap ref/target'; Location = (Pt 485 78); Size = (Sz 105 50) } $gSrv
 
 # ---- 2. Server list
-$gList = New-Ctl GroupBox @{ Text = '2. Server list (central inventory, cached locally)'; Location = (Pt 8 194); Size = (Sz 600 140) } $top
+$gList = New-Ctl GroupBox @{ Text = '2. Server list (central inventory, cached locally)'; Location = (Pt 8 194); Size = (Sz 600 166) } $top
 New-Ctl Label @{ Text = 'Central server:'; Location = (Pt 10 22); AutoSize = $true } $gList | Out-Null
 $txtCenSrv = New-Ctl TextBox @{ Location = (Pt 105 19); Size = (Sz 180 23) } $gList
 New-Ctl Label @{ Text = 'Admin DB:'; Location = (Pt 295 22); AutoSize = $true } $gList | Out-Null
@@ -1565,14 +1565,15 @@ $txtCenTbl = New-Ctl TextBox @{ Location = (Pt 105 47); Size = (Sz 180 23) } $gL
 New-Ctl Label @{ Text = 'Column:'; Location = (Pt 295 50); AutoSize = $true } $gList | Out-Null
 $txtCenCol = New-Ctl TextBox @{ Location = (Pt 360 47); Size = (Sz 130 23) } $gList
 New-Ctl Label @{ Text = 'or SELECT query:'; Location = (Pt 10 78); AutoSize = $true } $gList | Out-Null
-$txtCenQry = New-Ctl TextBox @{ Location = (Pt 105 75); Size = (Sz 385 23) } $gList
+$txtCenQry = New-Ctl TextBox @{ Location = (Pt 105 75); Size = (Sz 385 62); Multiline = $true; ScrollBars = 'Vertical'; AcceptsReturn = $true; MaxLength = 0; WordWrap = $true; Font = (New-Object System.Drawing.Font('Consolas', 9)) } $gList
+$txtCenQry.Size = (Sz 385 62)
 $btnLoadCentral = New-Ctl Button @{ Text = 'Load from central'; Location = (Pt 498 17); Size = (Sz 94 52) } $gList
 $btnManual = New-Ctl Button @{ Text = 'Add manually...'; Location = (Pt 498 73); Size = (Sz 94 27) } $gList
-$lblCache = New-Ctl Label @{ Text = 'Cache: (none)'; Location = (Pt 10 108); Size = (Sz 400 20); ForeColor = [System.Drawing.Color]::DimGray } $gList
-$btnClearCache = New-Ctl Button @{ Text = 'Clear cache'; Location = (Pt 498 104); Size = (Sz 94 27) } $gList
+$lblCache = New-Ctl Label @{ Text = 'Cache: (none)'; Location = (Pt 10 142); Size = (Sz 480 18); ForeColor = [System.Drawing.Color]::DimGray } $gList
+$btnClearCache = New-Ctl Button @{ Text = 'Clear cache'; Location = (Pt 498 110); Size = (Sz 94 27) } $gList
 
 # ---- 3. Login / options
-$gOpt = New-Ctl GroupBox @{ Text = '3. Login and options'; Location = (Pt 616 4); Size = (Sz 340 330) } $top
+$gOpt = New-Ctl GroupBox @{ Text = '3. Login and options'; Location = (Pt 616 4); Size = (Sz 340 356) } $top
 New-Ctl Label @{ Text = 'Login on reference:'; Location = (Pt 10 24); AutoSize = $true } $gOpt | Out-Null
 $txtLoginRef = New-Ctl TextBox @{ Location = (Pt 150 21); Size = (Sz 180 23); Text = 'ssisuser' } $gOpt
 New-Ctl Label @{ Text = 'Login on target (blank=same):'; Location = (Pt 10 52); AutoSize = $true } $gOpt | Out-Null
@@ -1585,15 +1586,15 @@ $chkEncrypt = New-Ctl CheckBox @{ Text = 'Encrypt connection'; Location = (Pt 10
 $chkTrust = New-Ctl CheckBox @{ Text = 'Trust server certificate'; Location = (Pt 170 172); Size = (Sz 165 20); Checked = $true } $gOpt
 $chkIntent = New-Ctl CheckBox @{ Text = 'ApplicationIntent=ReadOnly (AG listener)'; Location = (Pt 10 194); Size = (Sz 325 20) } $gOpt
 $lblGuard = New-Ctl Label @{ Text = "READ-ONLY: this tool only runs validated SELECT statements inside a transaction that is always rolled back. It never runs the generated script."; Location = (Pt 10 218); Size = (Sz 322 44); ForeColor = [System.Drawing.Color]::DarkGreen } $gOpt
-$btnCompare = New-Ctl Button @{ Text = 'COMPARE'; Location = (Pt 10 268); Size = (Sz 320 52); Font = (New-Object System.Drawing.Font('Segoe UI', 12, [System.Drawing.FontStyle]::Bold)); BackColor = [System.Drawing.Color]::LightSteelBlue } $gOpt
+$btnCompare = New-Ctl Button @{ Text = 'COMPARE'; Location = (Pt 10 292); Size = (Sz 320 52); Font = (New-Object System.Drawing.Font('Segoe UI', 12, [System.Drawing.FontStyle]::Bold)); BackColor = [System.Drawing.Color]::LightSteelBlue } $gOpt
 
 # ---- 4. Databases
-$gDb = New-Ctl GroupBox @{ Text = '4. Databases'; Location = (Pt 964 4); Size = (Sz 410 330); Anchor = 'Top,Left,Right' } $top
+$gDb = New-Ctl GroupBox @{ Text = '4. Databases'; Location = (Pt 964 4); Size = (Sz 410 356); Anchor = 'Top,Left,Right' } $top
 $btnLoadDbs = New-Ctl Button @{ Text = 'Load databases'; Location = (Pt 10 20); Size = (Sz 110 27) } $gDb
-$btnDbUser = New-Ctl Button @{ Text = 'Where user exists'; Location = (Pt 124 20); Size = (Sz 115 27) } $gDb
+$btnDbUser = New-Ctl Button @{ Text = 'On both servers'; Location = (Pt 124 20); Size = (Sz 115 27) } $gDb
 $btnDbAll = New-Ctl Button @{ Text = 'All'; Location = (Pt 243 20); Size = (Sz 50 27) } $gDb
 $btnDbNone = New-Ctl Button @{ Text = 'None'; Location = (Pt 297 20); Size = (Sz 50 27) } $gDb
-$clbDbs = New-Ctl CheckedListBox @{ Location = (Pt 10 52); Size = (Sz 390 270); CheckOnClick = $true; Anchor = 'Top,Left,Right,Bottom'; Font = (New-Object System.Drawing.Font('Consolas', 9)) } $gDb
+$clbDbs = New-Ctl CheckedListBox @{ Location = (Pt 10 52); Size = (Sz 390 296); CheckOnClick = $true; Anchor = 'Top,Left,Right,Bottom'; Font = (New-Object System.Drawing.Font('Consolas', 9)) } $gDb
 
 # ---- bottom tabs
 $tabs = New-Ctl TabControl @{ Dock = 'Fill' } $split.Panel2
@@ -1792,39 +1793,29 @@ $btnClearCache.add_Click({
 $btnLoadDbs.add_Click({
     try {
         Set-Busy $true
-        $refC = Get-ConnFromUi Ref; $tgtC = Get-ConnFromUi Tgt; $o = Get-OptionsFromUi
+        $refC = Get-ConnFromUi Ref; $tgtC = Get-ConnFromUi Tgt
         Write-Log 'Loading database lists (read-only) ...'
-        $refL = Get-ServerSnapshot -ConnInfo $refC -LoginName $o.RefLogin
-        $tgtL = Get-ServerSnapshot -ConnInfo $tgtC -LoginName $o.TargetLogin
-        if ($refL.ServerName -ieq $tgtL.ServerName) { throw "Reference and target are the same instance [$($refL.ServerName)]." }
-        $refDbs = Get-DatabaseList $refC; $tgtDbs = Get-DatabaseList $tgtC
+        $refDbs = @(Get-DatabaseList $refC); $tgtDbs = @(Get-DatabaseList $tgtC)
+        $refSet = @{}; foreach ($d in $refDbs) { $refSet[$d.Name.ToLowerInvariant()] = $d }
+        $tgtSet = @{}; foreach ($d in $tgtDbs) { $tgtSet[$d.Name.ToLowerInvariant()] = $d }
         $names = @(@($refDbs | ForEach-Object Name) + @($tgtDbs | ForEach-Object Name) | Sort-Object -Unique)
-        $items = foreach ($n in $names) {
-            $r = $refDbs | Where-Object Name -eq $n | Select-Object -First 1
-            $t = $tgtDbs | Where-Object Name -eq $n | Select-Object -First 1
-            $ru = $false; $tu = $false
-            if ($r -and $r.HasAccess -and $r.State -eq 'ONLINE') { $ru = Test-DbHasUser $refC $n $(if ($refL.Login) { $refL.Login.SidHex }) $o.RefLogin }
-            if ($t -and $t.HasAccess -and $t.State -eq 'ONLINE') { $tu = Test-DbHasUser $tgtC $n $(if ($tgtL.Login) { $tgtL.Login.SidHex }) $o.TargetLogin }
-            Write-Log "  $n"
-            [pscustomobject]@{ Name = $n; OnRef = [bool]$r; OnTgt = [bool]$t; UserRef = $ru; UserTgt = $tu }
-        }
-        $script:DbItems = @($items)
+        $script:DbItems = @(foreach ($n in $names) {
+            [pscustomobject]@{ Name = $n; OnRef = $refSet.ContainsKey($n.ToLowerInvariant()); OnTgt = $tgtSet.ContainsKey($n.ToLowerInvariant()) }
+        })
         $clbDbs.BeginUpdate(); $clbDbs.Items.Clear()
         foreach ($i in $script:DbItems) {
-            $loc = if ($i.OnRef -and $i.OnTgt) { 'both    ' } elseif ($i.OnRef) { 'REF only' } else { 'TGT only' }
-            $usr = "user: ref=$(if ($i.UserRef) { 'Y' } else { '-' }) tgt=$(if ($i.UserTgt) { 'Y' } else { '-' })"
-            $idx = $clbDbs.Items.Add(('{0,-28} {1}  {2}' -f $i.Name, $loc, $usr))
-            $clbDbs.SetItemChecked($idx, ($i.UserRef -or $i.UserTgt))
+            $loc = if ($i.OnRef -and $i.OnTgt) { '' } elseif ($i.OnRef) { '(reference only)' } else { '(target only)' }
+            [void]$clbDbs.Items.Add(('{0,-30} {1}' -f $i.Name, $loc).TrimEnd())
         }
         $clbDbs.EndUpdate()
-        Write-Log "Loaded $($script:DbItems.Count) databases. Pre-selected the ones where the user exists."
+        Write-Log "Loaded $($script:DbItems.Count) databases. Tick the ones to compare."
     } catch { Write-Log "ERROR: $($_.Exception.Message)"; Show-Error $_.Exception.Message }
     finally { Set-Busy $false }
 })
 
 $btnDbAll.add_Click({ for ($i = 0; $i -lt $clbDbs.Items.Count; $i++) { $clbDbs.SetItemChecked($i, $true) } })
 $btnDbNone.add_Click({ for ($i = 0; $i -lt $clbDbs.Items.Count; $i++) { $clbDbs.SetItemChecked($i, $false) } })
-$btnDbUser.add_Click({ for ($i = 0; $i -lt $clbDbs.Items.Count; $i++) { $clbDbs.SetItemChecked($i, ($script:DbItems[$i].UserRef -or $script:DbItems[$i].UserTgt)) } })
+$btnDbUser.add_Click({ for ($i = 0; $i -lt $clbDbs.Items.Count; $i++) { $clbDbs.SetItemChecked($i, ($script:DbItems[$i].OnRef -and $script:DbItems[$i].OnTgt)) } })
 
 $btnCompare.add_Click({
     try {

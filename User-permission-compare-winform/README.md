@@ -55,12 +55,12 @@ powershell.exe -ExecutionPolicy Bypass -File .\SqlUserPermCompare.ps1
 1. **Servers:** pick or type the Reference (for example PROD) and Target (for example DEV) servers, and tick **PROD** where it applies. Windows or SQL authentication can be set per server.
 2. **Server list:** fill the server list in one of three ways:
    - Load it from a central server by giving the server, admin database, table and column, for example `dbo.ServerInventory` / `ServerName`.
-   - Give your own `SELECT` query; the first column is used.
+   - Give your own `SELECT` query (multi-line is fine); the first column is used.
    - Add server names manually.
 
    The list is cached in `%LOCALAPPDATA%\SqlUserPermCompare\settings.json`, together with the PROD ticks you set per server.
 3. **Login and options:** the login is `ssisuser` by default. If the login name differs on the target (for example `PRODDOM\svc` and `DEVDOM\svc`), put the target name in *Login on target*.
-4. **Databases:** click **Load databases**. Databases where the user exists on either side are pre-selected.
+4. **Databases:** click **Load databases** to list the databases from both servers (one quick query per server), then tick the ones to compare. **On both servers** ticks the databases that exist on both.
 5. Click **COMPARE**, then review the **Comparison** tab (filter, search, export to CSV) and the **Sync script** tab (copy or save as `.sql`).
 6. Open the script in SSMS, connect to the **target**, review it, and run it yourself.
 
